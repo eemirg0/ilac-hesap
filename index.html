@@ -1,0 +1,208 @@
+
+<h2 class="sr-only">İlaç Doz Hesaplama Aracı — Ampül bazlı mg ve ml hesaplaması</h2>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: var(--font-sans); }
+.app { padding: 1rem 0; }
+.header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 1.5rem; }
+.header h1 { font-size: 18px; font-weight: 500; color: var(--color-text-primary); }
+.header-sub { font-size: 13px; color: var(--color-text-secondary); margin-top: 2px; }
+.add-btn { display: flex; align-items: center; gap: 6px; font-size: 13px; padding: 8px 14px; background: var(--color-background-primary); border: 0.5px solid var(--color-border-secondary); border-radius: var(--border-radius-md); cursor: pointer; color: var(--color-text-primary); }
+.add-btn:hover { background: var(--color-background-secondary); }
+
+.drug-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; margin-bottom: 1.5rem; }
+.drug-card { background: var(--color-background-primary); border: 0.5px solid var(--color-border-tertiary); border-radius: var(--border-radius-lg); padding: 1rem 1.25rem; }
+.drug-card.selected { border: 2px solid #1D9E75; }
+.drug-header { display: flex; align-items: flex-start; justify-content: space-between; margin-bottom: 10px; }
+.drug-name { font-size: 15px; font-weight: 500; color: var(--color-text-primary); }
+.drug-specs { display: flex; gap: 6px; margin-top: 4px; flex-wrap: wrap; }
+.spec-pill { font-size: 11px; padding: 2px 8px; border-radius: 99px; background: var(--color-background-info); color: var(--color-text-info); }
+.drug-actions { display: flex; gap: 6px; }
+.icon-btn { background: none; border: none; cursor: pointer; color: var(--color-text-secondary); padding: 2px; font-size: 16px; display: flex; align-items: center; }
+.icon-btn:hover { color: var(--color-text-primary); }
+.icon-btn.del:hover { color: var(--color-text-danger); }
+.calc-section { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; border-top: 0.5px solid var(--color-border-tertiary); padding-top: 10px; }
+.calc-block label { font-size: 12px; color: var(--color-text-secondary); display: block; margin-bottom: 4px; }
+.calc-input-row { display: flex; align-items: center; gap: 6px; }
+.calc-input-row input { width: 80px; font-size: 14px; padding: 5px 8px; border: 0.5px solid var(--color-border-secondary); border-radius: var(--border-radius-md); background: var(--color-background-secondary); color: var(--color-text-primary); }
+.calc-input-row .unit { font-size: 12px; color: var(--color-text-secondary); }
+.calc-result { margin-top: 6px; font-size: 22px; font-weight: 500; color: #1D9E75; }
+.calc-result-label { font-size: 11px; color: var(--color-text-secondary); }
+
+.modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.4); z-index: 100; align-items: center; justify-content: center; }
+.modal-overlay.open { display: flex; }
+.modal { background: var(--color-background-primary); border: 0.5px solid var(--color-border-secondary); border-radius: var(--border-radius-lg); padding: 1.5rem; width: 360px; max-width: 95vw; }
+.modal h2 { font-size: 16px; font-weight: 500; margin-bottom: 1rem; }
+.form-row { margin-bottom: 12px; }
+.form-row label { font-size: 13px; color: var(--color-text-secondary); display: block; margin-bottom: 4px; }
+.form-row input { width: 100%; font-size: 14px; padding: 7px 10px; border: 0.5px solid var(--color-border-secondary); border-radius: var(--border-radius-md); background: var(--color-background-secondary); color: var(--color-text-primary); }
+.form-row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; }
+.modal-footer { display: flex; justify-content: flex-end; gap: 8px; margin-top: 1rem; }
+.btn-cancel { padding: 8px 16px; background: none; border: 0.5px solid var(--color-border-secondary); border-radius: var(--border-radius-md); cursor: pointer; font-size: 13px; color: var(--color-text-secondary); }
+.btn-save { padding: 8px 16px; background: #1D9E75; border: none; border-radius: var(--border-radius-md); cursor: pointer; font-size: 13px; color: white; font-weight: 500; }
+.btn-save:hover { background: #0F6E56; }
+.empty-state { text-align: center; padding: 2rem; color: var(--color-text-secondary); font-size: 14px; border: 0.5px dashed var(--color-border-secondary); border-radius: var(--border-radius-lg); }
+</style>
+
+<div class="app">
+  <div class="header">
+    <div>
+      <div class="header h1" style="font-size:18px;font-weight:500;color:var(--color-text-primary);">💊 İlaç Doz Hesaplama</div>
+      <div class="header-sub">Ampül bazlı mg / ml hesabı</div>
+    </div>
+    <button class="add-btn" onclick="openModal()">
+      <i class="ti ti-plus" aria-hidden="true"></i> İlaç Ekle
+    </button>
+  </div>
+
+  <div class="drug-grid" id="drugGrid"></div>
+
+  <div class="modal-overlay" id="modalOverlay">
+    <div class="modal">
+      <h2 id="modalTitle">Yeni İlaç Ekle</h2>
+      <div class="form-row">
+        <label>İlaç adı</label>
+        <input type="text" id="fName" placeholder="örn. Dormicum" />
+      </div>
+      <div class="form-row-2">
+        <div>
+          <label style="font-size:13px;color:var(--color-text-secondary);display:block;margin-bottom:4px;">1 ampülde kaç mg?</label>
+          <input type="number" id="fMg" placeholder="örn. 15" min="0" step="any" />
+        </div>
+        <div>
+          <label style="font-size:13px;color:var(--color-text-secondary);display:block;margin-bottom:4px;">1 ampül kaç ml?</label>
+          <input type="number" id="fMl" placeholder="örn. 3" min="0" step="any" />
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn-cancel" onclick="closeModal()">İptal</button>
+        <button class="btn-save" onclick="saveDrug()">Kaydet</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+let drugs = JSON.parse(localStorage.getItem('ilaclar') || 'null') || [
+  { id: 1, name: 'Dormicum', mgPerAmp: 15, mlPerAmp: 3 },
+  { id: 2, name: 'Propofol', mgPerAmp: 200, mlPerAmp: 20 },
+];
+let editId = null;
+let calcVals = {};
+
+function save() {
+  try { localStorage.setItem('ilaclar', JSON.stringify(drugs)); } catch(e) {}
+}
+
+function openModal(id) {
+  editId = id || null;
+  const m = document.getElementById('modalOverlay');
+  if (id) {
+    const d = drugs.find(x => x.id === id);
+    document.getElementById('modalTitle').textContent = 'İlaç Düzenle';
+    document.getElementById('fName').value = d.name;
+    document.getElementById('fMg').value = d.mgPerAmp;
+    document.getElementById('fMl').value = d.mlPerAmp;
+  } else {
+    document.getElementById('modalTitle').textContent = 'Yeni İlaç Ekle';
+    document.getElementById('fName').value = '';
+    document.getElementById('fMg').value = '';
+    document.getElementById('fMl').value = '';
+  }
+  m.classList.add('open');
+}
+
+function closeModal() {
+  document.getElementById('modalOverlay').classList.remove('open');
+}
+
+function saveDrug() {
+  const name = document.getElementById('fName').value.trim();
+  const mg = parseFloat(document.getElementById('fMg').value);
+  const ml = parseFloat(document.getElementById('fMl').value);
+  if (!name || isNaN(mg) || isNaN(ml) || mg <= 0 || ml <= 0) {
+    alert('Lütfen tüm alanları doğru doldurun.');
+    return;
+  }
+  if (editId) {
+    const d = drugs.find(x => x.id === editId);
+    d.name = name; d.mgPerAmp = mg; d.mlPerAmp = ml;
+  } else {
+    drugs.push({ id: Date.now(), name, mgPerAmp: mg, mlPerAmp: ml });
+  }
+  save();
+  closeModal();
+  render();
+}
+
+function deleteDrug(id) {
+  if (!confirm('Bu ilacı silmek istiyor musunuz?')) return;
+  drugs = drugs.filter(x => x.id !== id);
+  delete calcVals[id];
+  save();
+  render();
+}
+
+function calcMg(id) {
+  const d = drugs.find(x => x.id === id);
+  const val = parseFloat(document.getElementById('mg_in_' + id).value);
+  const el = document.getElementById('mg_out_' + id);
+  if (!val || isNaN(val) || val <= 0) { el.innerHTML = '—'; return; }
+  const amps = val / d.mgPerAmp;
+  el.innerHTML = '<span class="calc-result">' + amps.toFixed(3) + '</span><div class="calc-result-label">ampül</div>';
+}
+
+function calcMl(id) {
+  const d = drugs.find(x => x.id === id);
+  const val = parseFloat(document.getElementById('ml_in_' + id).value);
+  const el = document.getElementById('ml_out_' + id);
+  if (!val || isNaN(val) || val <= 0) { el.innerHTML = '—'; return; }
+  const amps = val / d.mlPerAmp;
+  el.innerHTML = '<span class="calc-result">' + amps.toFixed(3) + '</span><div class="calc-result-label">ampül</div>';
+}
+
+function render() {
+  const grid = document.getElementById('drugGrid');
+  if (!drugs.length) {
+    grid.innerHTML = '<div class="empty-state" style="grid-column:1/-1"><i class="ti ti-pill" style="font-size:32px;display:block;margin-bottom:8px" aria-hidden="true"></i>Henüz ilaç eklenmedi.<br>Sağ üstten ekleyebilirsiniz.</div>';
+    return;
+  }
+  grid.innerHTML = drugs.map(d => `
+    <div class="drug-card">
+      <div class="drug-header">
+        <div>
+          <div class="drug-name">${d.name}</div>
+          <div class="drug-specs">
+            <span class="spec-pill">${d.mgPerAmp} mg / ampül</span>
+            <span class="spec-pill">${d.mlPerAmp} ml / ampül</span>
+          </div>
+        </div>
+        <div class="drug-actions">
+          <button class="icon-btn" onclick="openModal(${d.id})" aria-label="Düzenle"><i class="ti ti-edit" aria-hidden="true"></i></button>
+          <button class="icon-btn del" onclick="deleteDrug(${d.id})" aria-label="Sil"><i class="ti ti-trash" aria-hidden="true"></i></button>
+        </div>
+      </div>
+      <div class="calc-section">
+        <div class="calc-block">
+          <label>Uygulanan miktar (mg)</label>
+          <div class="calc-input-row">
+            <input type="number" id="mg_in_${d.id}" placeholder="0" min="0" step="any" oninput="calcMg(${d.id})" />
+            <span class="unit">mg</span>
+          </div>
+          <div id="mg_out_${d.id}" style="margin-top:8px;min-height:36px;">—</div>
+        </div>
+        <div class="calc-block">
+          <label>Uygulanan miktar (ml)</label>
+          <div class="calc-input-row">
+            <input type="number" id="ml_in_${d.id}" placeholder="0" min="0" step="any" oninput="calcMl(${d.id})" />
+            <span class="unit">ml</span>
+          </div>
+          <div id="ml_out_${d.id}" style="margin-top:8px;min-height:36px;">—</div>
+        </div>
+      </div>
+    </div>
+  `).join('');
+}
+
+render();
+</script>
